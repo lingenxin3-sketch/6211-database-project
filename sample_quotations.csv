@@ -1,0 +1,4 @@
+supplier,product,unit_price_sgd,shipping_per_unit_sgd,lead_days,payment_terms
+A,Industrial Bearings,10.00,1.00,25,Prepayment
+B,Industrial Bearings,10.60,0.60,12,30 days
+C,Industrial Bearings,12.00,0.20,2,30 days
