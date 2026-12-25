@@ -1,32 +1,38 @@
-# 采购助手接口字段草案
+# Chemical procurement data fields
 
-供组员对接时讨论，字段可随模块实现调整。
+## Sales history
 
-## 采购需求
-
-| 字段 | 类型 | 示例 |
+| Field | Type | Example |
 |---|---|---|
-| product | string | Industrial Bearings |
-| quantity | integer，至少 1 | 1000 |
-| deadline_days | integer，至少 1 | 14 |
-| priority | string | Lowest total cost / Fastest delivery |
-| quotation_files | 文件列表 | supplier_b.csv |
+| date | ISO date | 2026-12-10 |
+| sales_t | nonnegative tonnes | 96 |
 
-## 报价提取结果
+## Oil history
 
-参考 sample_quotations.csv，每行代表一家供应商对该商品的报价。
-
-| 字段 | 类型 | 示例 |
+| Field | Type | Example |
 |---|---|---|
-| supplier | string | B |
-| product | string | Industrial Bearings |
-| unit_price_sgd | number | 10.60 |
-| shipping_per_unit_sgd | number | 0.60 |
-| lead_days | integer | 12 |
-| payment_terms | string | 30 days |
+| date | ISO date | 2026-12-10 |
+| oil_usd_bbl | positive number | 80.2 |
 
-缺失的价钱或交期应提示人工核对，避免将缺失值当作零。
+Both histories require at least seven consecutive daily observations and the same final date. Sales are for one finished product.
 
-## 决策结果建议
+## Supplier quotations
 
-总成本 = (单价 + 单件运费) × 数量。以上示例在 1,000 件、14 天交期和最低成本目标下，推荐 B，成本 S$11,200。没有供应商满足交期时显示提示，由采购人员调整条件。
+| Field | Type | Example |
+|---|---|---|
+| supplier | unique string | Supplier A |
+| material | string | Naphtha |
+| grade | string | Standard |
+| price_sgd_t | positive number | 598 |
+| lead_days | positive integer | 7 |
+| capacity_t | nonnegative tonnes | 400 |
+
+## Planning inputs
+
+The sidebar accepts finished goods stock, committed production, raw stock, existing inbound, safety stock, usage per tonne of finished goods, storage capacity, lead time and review period. Quantities use tonnes. Existing inbound includes only arrivals within the planning horizon.
+
+## Outputs and feedback
+
+The purchase request contains material, grade, quantity in tonnes, delivery days, mode and planning date. Supplier allocation adds supplier, unit price, quantity and total cost in SGD.
+
+Confirmed demo allocations become inbound for the same material and planning date. Exclude these orders from the manually entered inbound quantity.
