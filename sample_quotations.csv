@@ -1,4 +1,7 @@
-supplier,product,unit_price_sgd,shipping_per_unit_sgd,lead_days,payment_terms
-A,Industrial Bearings,10.00,1.00,25,Prepayment
-B,Industrial Bearings,10.60,0.60,12,30 days
-C,Industrial Bearings,12.00,0.20,2,30 days
+supplier,material,grade,price_sgd_t,lead_days,capacity_t
+Supplier A,Naphtha,Standard,598,7,400
+Supplier B,Naphtha,Standard,605,5,300
+Supplier C,Naphtha,Standard,612,3,200
+Supplier D,Naphtha,High purity,640,2,150
+Supplier E,Naphtha,High purity,655,3,200
+Supplier F,Naphtha,High purity,662,6,250
