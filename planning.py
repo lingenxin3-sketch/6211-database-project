@@ -30,7 +30,7 @@ def forecast_mae(values):
 
 def make_plan(sales, oil, *, lead, review, finished_stock, committed_production,
               raw_stock, inbound, safety, usage, capacity, raw_price,
-              holding_cost, sensitivity, extra_days):
+              holding_cost, sensitivity, extra_days, emergency=False, delay_limit=3):
     horizon = lead + review
     recent = sales[-14:]
     daily = trend_forecast(recent, horizon)
@@ -42,18 +42,31 @@ def make_plan(sales, oil, *, lead, review, finished_stock, committed_production,
     oil_change = (oil_forecast[-1] / oil[-1] - 1) if oil[-1] > 0 else 0
     estimated_gain = raw_price * oil_change * sensitivity
     estimated_holding = holding_cost * extra_days / 2
-    room = max(0, floor(capacity - raw_stock - inbound - base))
+    delay_days = 0
+    deferred = 0
+    if not emergency and oil_change <= -0.02:
+        candidate_delay = min(review, delay_limit)
+        # Assume uniform consumption and exclude undated inbound from this
+        # safety check. Recheck actual stock before placing the later order.
+        cover_until_arrival = raw_need / horizon * (lead + candidate_delay)
+        needed_now = max(0, ceil(cover_until_arrival + safety - raw_stock))
+        deferred = max(0, base - needed_now)
+        if deferred:
+            delay_days = candidate_delay
+    order_now = base - deferred
+    room = max(0, floor(capacity - raw_stock - inbound - order_now))
     extra = 0
-    if oil_change >= 0.02 and estimated_gain > estimated_holding:
+    if not emergency and oil_change >= 0.02 and estimated_gain > estimated_holding:
         target = ceil(raw_need + safety + raw_need / horizon * extra_days - raw_stock - inbound)
         extra = min(room, max(0, target - base))
     return {
         "horizon": horizon, "daily": daily, "sales_total": sales_total,
         "production": production, "raw_need": raw_need, "base": base,
-        "extra": extra, "quantity": base + extra, "oil_forecast": oil_forecast,
+        "extra": extra, "deferred": deferred, "delay_days": delay_days,
+        "quantity": order_now + extra, "oil_forecast": oil_forecast,
         "oil_change": oil_change, "estimated_gain": estimated_gain,
         "estimated_holding": estimated_holding, "mae": forecast_mae(sales),
-        "capacity_warning": raw_stock + inbound + base + extra > capacity,
+        "capacity_warning": raw_stock + inbound + order_now + extra > capacity,
     }
 
 

@@ -33,6 +33,8 @@ The sidebar accepts finished goods stock, committed production, raw stock, exist
 
 ## Outputs and feedback
 
-The purchase request contains material, grade, quantity in tonnes, delivery days, mode and planning date. Supplier allocation adds supplier, unit price, quantity and total cost in SGD.
+The purchase request contains material, grade, quantity in tonnes, delivery days, mode and planning date. It also records deferred tonnes and the number of days until review. Supplier allocation adds supplier, unit price, quantity and total cost in SGD.
+
+The seven day oil forecast can increase the current order or defer a nonurgent portion. The delay check uses on hand stock, estimated uniform consumption and safety stock. Deferred quantities require a new review before ordering.
 
 Confirmed demo allocations become inbound for the same material and planning date. Exclude these orders from the manually entered inbound quantity.

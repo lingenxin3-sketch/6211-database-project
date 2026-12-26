@@ -56,11 +56,12 @@ with st.sidebar:
     safety = st.number_input("Raw safety stock (t)", 0.0, value=100.0)
     usage = st.number_input("Raw material per tonne of finished goods", 0.01, value=1.05, step=0.05)
     capacity = st.number_input("Raw storage capacity (t)", 1.0, value=2000.0)
-    with st.expander("Oil scenario assumptions"):
+    with st.expander("International oil forecast assumptions"):
         raw_price = st.number_input("Reference raw price (SGD/t)", 1.0, value=600.0)
         sensitivity = st.slider("Raw price sensitivity to oil", 0.0, 1.5, 0.5, 0.1)
         holding = st.number_input("Holding cost (SGD/t/day)", 0.0, value=0.5)
         extra_days = st.number_input("Maximum extra cover (days)", 1, 7, 3)
+        delay_limit = st.number_input("Maximum review delay (days)", 1, 7, 3)
     with st.expander("Replace sample data"):
         sales_file = st.file_uploader("Daily sales CSV", type="csv")
         oil_file = st.file_uploader("Daily oil prices CSV", type="csv")
@@ -107,7 +108,8 @@ plan = make_plan(sales["sales_t"].tolist(), oil["oil_usd_bbl"].tolist(),
                  committed_production=committed, raw_stock=raw_stock,
                  inbound=inbound + feedback, safety=safety, usage=usage,
                  capacity=capacity, raw_price=raw_price, holding_cost=holding,
-                 sensitivity=sensitivity, extra_days=extra_days)
+                 sensitivity=sensitivity, extra_days=extra_days, emergency=mode == "Emergency",
+                 delay_limit=delay_limit)
 available_quotes = quotes.copy()
 for order in confirmed:
     mask = available_quotes["supplier"] == order["supplier"]
@@ -117,7 +119,7 @@ for order in confirmed:
 orders, shortfall = allocate(available_quotes.to_dict("records"), material.strip(), grade, deadline, plan["quantity"])
 st.caption(f"Planning date {as_of.date()} · Horizon {horizon} days · Confirmed session inbound {feedback:,.0f} t")
 overview, oil_tab, request_tab, supplier_tab = st.tabs(
-    ["Demand & stock", "Oil insight", "Purchase request", "Supplier decision"])
+    ["Demand & stock", "International oil forecast", "Purchase request", "Supplier decision"])
 
 with overview:
     a, b, c, d = st.columns(4)
@@ -135,6 +137,8 @@ with overview:
              f'· Available and inbound {raw_stock + inbound + feedback:,.1f} t')
     st.caption("Production is the larger of forecast sales less finished stock and committed production. "
                "Raw demand equals production × usage. Base order covers raw demand plus safety stock less available and inbound stock.")
+    st.write(f'Order now {plan["quantity"]:,.0f} t · Review later {plan["deferred"]:,.0f} t '
+             f'· Early cover {plan["extra"]:,.0f} t')
     if plan["capacity_warning"]:
         st.warning("Conservative storage check exceeds capacity. Adjust the plan before issuing a request.")
 
@@ -143,17 +147,30 @@ with oil_tab:
     chart = pd.DataFrame({"Estimated USD/bbl": plan["oil_forecast"]},
                          index=pd.date_range(as_of + pd.Timedelta(days=1), periods=7))
     st.line_chart(chart)
-    st.write(f'Estimated raw price increase S${plan["estimated_gain"]:.2f}/t · '
+    st.write(f'Estimated raw price change S${plan["estimated_gain"]:+.2f}/t · '
              f'Extra holding cost S${plan["estimated_holding"]:.2f}/t')
-    st.write(f'Optional early purchase {plan["extra"]:,.0f} t')
+    if plan["deferred"]:
+        review_date = (as_of + pd.Timedelta(days=plan["delay_days"])).date()
+        st.info(f'Review {plan["deferred"]:,.0f} t again on {review_date}. '
+                "Confirm stock and supplier lead times before ordering.")
+    elif plan["extra"]:
+        st.success(f'Consider buying {plan["extra"]:,.0f} t of additional cover now.')
+    elif plan["oil_change"] <= -0.02 and mode == "Regular":
+        st.info("Oil is forecast to fall. Current stock coverage does not support delaying the base order.")
+    elif mode == "Emergency":
+        st.info("Emergency procurement follows the base plan regardless of the oil forecast.")
+    else:
+        st.info("Follow the base replenishment plan.")
     st.caption("A bounded trend on seven daily oil observations provides a scenario. "
-               "Extra cover is suggested only when the estimated increase is at least 2%, "
-               "the assumed benefit exceeds holding cost and storage room is available. "
-               "Oil is a proxy and the sensitivity is an assumption.")
+               "A rise of at least 2% can add cover when estimated savings exceed holding cost. "
+               "A fall of at least 2% can defer nonurgent volume up to the selected delay limit and review period. "
+               "The delay check assumes uniform consumption and excludes undated inbound. "
+               "Emergency orders follow the base plan. Oil is a proxy and sensitivity is an assumption.")
 
 request = pd.DataFrame([{
     "material": material.strip(), "grade": grade, "quantity_t": plan["quantity"],
-    "delivery_days": deadline, "mode": mode, "planning_date": str(as_of.date())
+    "delivery_days": deadline, "mode": mode, "planning_date": str(as_of.date()),
+    "deferred_t": plan["deferred"], "review_after_days": plan["delay_days"]
 }])
 request_id = sha256((request.to_csv(index=False) + str(plan["base"]) + str(plan["extra"])).encode()).hexdigest()
 with request_tab:
